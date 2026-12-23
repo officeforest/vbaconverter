@@ -2,6 +2,7 @@
   "name": "vba-to-gas-migrator",
   "version": "0.1.0",
   "main": "src/main/main.js",
+  "license": "SEE LICENSE IN LICENSE",
   "scripts": {
     "start": "electron .",
     "build:mac": "electron-builder --mac",
