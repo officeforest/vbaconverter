@@ -1,0 +1,2 @@
+# vbaconverter
+ExcelのVBAをGASのアプリに変換するツール
