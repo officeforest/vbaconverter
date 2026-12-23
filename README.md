@@ -240,4 +240,10 @@ npm config get https-proxy
 ---
 
 ## ライセンス
-MIT + NO CLAUDE
+
+本プロジェクトは、MIT License に独自の追加制限条項（**NO CLAUDE**）を加えたカスタムライセンスのもとで配布されています。詳細はリポジトリ直下の [LICENSE](./LICENSE) をご確認ください。
+
+- **基本条件**: MIT License に準拠（著作権表示・許諾表示の保持、無保証）
+- **追加制限（NO CLAUDE）**: Anthropic 社の Claude（Claude.ai / Claude API / Claude Code 等）による本ソフトウェアの読み込み・学習・改変・派生生成物作成、および Claude を用いたコード投入・コントリビューション（PR 等）を禁止します。
+
+※ 本ライセンスは標準の MIT License に追加制限を設けたカスタムライセンスです（OSI 承認のオープンソースライセンスではありません）。
