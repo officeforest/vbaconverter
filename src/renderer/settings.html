@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <title>設定</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: #ffffff;
+    }
+    .settings-shell {
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .tab-bar {
+      display: flex;
+      background: #f3f4f6;
+      border-bottom: 1px solid #e5e7eb;
+      padding: 8px 16px 0 16px;
+      gap: 4px;
+    }
+    .tab-btn {
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #4b5563;
+      background: transparent;
+      border: 1px solid transparent;
+      border-bottom: none;
+      border-radius: 6px 6px 0 0;
+      cursor: pointer;
+    }
+    .tab-btn:hover { color: #111827; }
+    .tab-btn.active {
+      color: #1d4ed8;
+      background: #ffffff;
+      border-color: #e5e7eb;
+      position: relative;
+      top: 1px;
+    }
+    .tab-body {
+      flex: 1;
+      padding: 18px 20px;
+      overflow: hidden;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .oauth-box { margin: 10px 0 0 0; }
+    .inline-link-row {
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #4b5563;
+    }
+    .danger-zone {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding: 12px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 6px;
+    }
+    .danger-zone strong { display: block; font-size: 13px; color: #991b1b; }
+    .danger-zone span { font-size: 11px; color: #7f1d1d; }
+    .settings-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 20px;
+      border-top: 1px solid #e5e7eb;
+      background: #f9fafb;
+    }
+    .footer-note { font-size: 11px; color: #6b7280; }
+    .footer-buttons { display: flex; gap: 8px; }
+  </style>
+</head>
+<body>
+  <div class="settings-shell">
+    <nav class="tab-bar">
+      <button class="tab-btn active" data-tab="google">Google OAuth2</button>
+      <button class="tab-btn" data-tab="data">データ管理</button>
+    </nav>
+
+    <main class="tab-body">
+      <section id="panel-google" class="tab-panel active">
+        <div class="form-group">
+          <label>Google OAuth Client ID（デスクトップアプリ）</label>
+          <input type="text" id="input-client-id" placeholder="xxxx.apps.googleusercontent.com" />
+        </div>
+        <div class="form-group">
+          <label>Google OAuth Client Secret</label>
+          <input type="password" id="input-client-secret" placeholder="GOCSPX-... (変更時のみ入力)" />
+        </div>
+
+        <div class="oauth-box">
+          <span id="oauth-status-text">Googleアカウント: 未ログイン</span>
+          <div>
+            <button id="btn-google-login" class="btn-primary">Googleでログイン</button>
+            <button id="btn-google-logout" class="btn-ghost hidden">ログアウト</button>
+          </div>
+        </div>
+
+        <div class="inline-link-row">
+          <span>※初回のみGoogle側でApps Script APIの有効化が必要です</span>
+          <button id="btn-open-script-settings" class="btn-ghost">API設定を開く ↗</button>
+        </div>
+      </section>
+
+      <section id="panel-data" class="tab-panel">
+        <div class="danger-zone">
+          <div>
+            <strong>OAuth認証情報の初期化</strong>
+            <span>Client ID / Secret・Googleトークンをすべて削除します</span>
+          </div>
+          <button id="btn-reset-auth" class="btn-danger">認証リセット</button>
+        </div>
+
+        <div class="danger-zone">
+          <div>
+            <strong>履歴データベースの初期化</strong>
+            <span>変換履歴とキャッシュをすべて削除します（OAuth認証は保持）</span>
+          </div>
+          <button id="btn-reset-db" class="btn-danger">DBリセット</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="settings-footer">
+      <span class="footer-note">暗号化保存: macOSキーチェーン (safeStorage)</span>
+      <div class="footer-buttons">
+        <button id="btn-close-settings" class="btn-ghost">閉じる</button>
+        <button id="btn-save-settings" class="btn-primary">設定を保存</button>
+      </div>
+    </footer>
+  </div>
+
+  <script src="settings.js"></script>
+</body>
+</html>

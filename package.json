@@ -1,0 +1,64 @@
+{
+  "name": "vba-to-gas-migrator",
+  "version": "0.1.0",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:mac": "electron-builder --mac",
+    "dist:mac": "electron-builder --mac dmg --arm64",
+    "dist:win": "electron-builder --win nsis --x64"
+  },
+  "dependencies": {
+    "@google/genai": "^3.12.0",
+    "@vscode/sqlite3": "^5.1.7-vscode",
+    "googleapis": "^144.0.0"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.yourcompany.vba-to-gas-migrator",
+    "productName": "VBA to GAS Migrator",
+    "asarUnpack": [
+      "node_modules/@vscode/sqlite3/**"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/template.db",
+        "to": "template.db"
+      }
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.developer-tools",
+      "icon": "build/icon.icns"
+    },
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "linux": {
+      "icon": "build/icon.png"
+    },
+    "npmRebuild": false
+  }
+}

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <title>VBA to GAS Migrator</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>VBA to GAS Migrator</h1>
+      <span id="auth-badge" class="badge badge-warn">未設定</span>
+    </div>
+    <div class="topbar-actions">
+      <select id="model-select" class="tw-select" title="使用するGeminiモデル">
+        <option value="gemini-4-neon">Gemini 4 Neon（標準）</option>
+        <option value="gemini-4-carbon">Gemini 4 Carbon（最上位）</option>
+        <option value="gemini-4-helium">Gemini 4 Helium（高速）</option>
+        <option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option>
+      </select>
+      <button id="btn-settings" class="btn-secondary">API / OAuth設定</button>
+    </div>
+  </header>
+
+  <section class="batch-bar">
+    <div class="batch-controls">
+      <button id="btn-select-files" class="btn-secondary">xlsmファイルを選択</button>
+      <button id="btn-select-folder" class="btn-secondary">フォルダから一括選択</button>
+      <span id="selected-info" class="muted">対象ファイル未選択</span>
+    </div>
+    <button id="btn-start-batch" class="btn-primary" disabled>バッチ変換を開始</button>
+  </section>
+
+  <main class="workspace">
+    <!-- 左ペイン: 変換履歴一覧 -->
+    <aside class="pane pane-left">
+      <div class="pane-header">
+        <h2>変換履歴</h2>
+        <div class="pane-header-actions">
+          <span id="batch-indicator" class="badge badge-info hidden">バッチ実行中...</span>
+          <button id="btn-clear-failed" class="btn-xs btn-ghost-danger" title="失敗したログをまとめて削除">失敗を削除</button>
+        </div>
+      </div>
+      <div id="job-list" class="job-list"></div>
+    </aside>
+
+    <!-- 右ペイン: ジョブ詳細 & 追加プロンプト再変換 -->
+    <section class="pane pane-right">
+      <div id="detail-empty" class="empty-state">
+        左の履歴からファイルを選択すると、変換結果・警告・追加プロンプト調整画面が表示されます。
+      </div>
+
+      <div id="detail-content" class="detail-content hidden">
+        <div class="detail-header">
+          <div>
+            <h2 id="detail-title"></h2>
+            <p id="detail-path" class="muted small"></p>
+          </div>
+          <div class="detail-links">
+            <button id="btn-open-sheet" class="btn-primary hidden">スプレッドシートを開く ↗</button>
+            <button id="btn-retry-job" class="btn-secondary hidden">再実行</button>
+            <button id="btn-delete-job" class="btn-ghost-danger">履歴を削除</button>
+          </div>
+        </div>
+
+        <div id="detail-error" class="alert alert-error hidden"></div>
+
+        <div id="progress-card" class="card progress-card hidden">
+          <div class="progress-header">
+            <div class="progress-title-row">
+              <span id="progress-spinner" class="spinner hidden"></span>
+              <strong id="progress-status-text">待機中</strong>
+            </div>
+            <div class="progress-steps">
+              <span class="step-pill" data-step="ANALYZING">1. 解析</span>
+              <span class="step-pill" data-step="CONVERTING">2. GAS変換</span>
+              <span class="step-pill" data-step="DEPLOYING">3. デプロイ</span>
+            </div>
+          </div>
+          <div id="job-log-viewer" class="log-viewer"></div>
+        </div>
+
+        <!-- 警告 & 追加プロンプト調整エリア -->
+        <div class="card">
+          <h3>移行チェック結果・追加プロンプト調整</h3>
+          <div id="warning-list" class="warning-list"></div>
+          <div id="note-list" class="note-list"></div>
+
+          <div class="revise-box">
+            <label for="revise-prompt">追加指示（GASコードを再生成して対象スプレッドシートへ上書きデプロイします）</label>
+            <textarea
+              id="revise-prompt"
+              rows="3"
+              placeholder="例：ローカルCSV出力している箇所はGoogleドライブのマイドライブ直下にスプレッドシートとして保存するように変更して。Outlookメール送信はGmailApp.sendEmailに置き換えて。"
+            ></textarea>
+            <div class="revise-actions">
+              <span id="revise-status" class="muted small"></span>
+              <button id="btn-revise" class="btn-primary">追加プロンプトで再変換＆上書き</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 生成コードプレビュー -->
+        <div class="card">
+          <div class="card-header-inline">
+            <h3>生成ファイル</h3>
+            <select id="revision-select" class="tw-select"></select>
+        </div>
+        <div id="revision-meta" class="revision-meta hidden">
+          </div>
+          <div id="revision-meta" class="revision-meta hidden"></div>
+        <div id="file-tabs" class="file-tabs"></div>
+          <pre id="code-preview" class="code-preview"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
