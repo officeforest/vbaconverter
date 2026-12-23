@@ -1,16 +1,18 @@
 # VBA to GAS Migrator
 
-Excel VBA を Google Apps Script (GAS) へ移行するための Electron デスクトップアプリケーションです。Gemini API による変換・差分処理と Google API 連携、SQLite によるジョブ履歴・リビジョン管理を備えています。
+Excel ファイル（`.xlsm`）の VBA・リボン（CustomUI）・UserForm を Google Apps Script（GAS）へ移行するための Electron デスクトップアプリケーションです。Google OAuth2 認証を使って Gemini API・Google Drive API・Apps Script API と連携し、SQLite で変換履歴とリビジョンを管理します。
 
 ---
 
 ## 主な機能
 
-- **VBA から GAS への変換・検証**: 差分変換、インポート検証、リビジョン管理
-- **バッチ実行・ジョブ管理**: ステータス遷移（`PENDING` / `ANALYZING` / `CONVERTING` / `DEPLOYING` / `FAILED`）とリアルタイムログ表示
-- **中断時のリカバリ**: 前回のアプリ終了で中断されたジョブを起動時に自動で `FAILED` に更新し、再実行可能
-- **履歴保存 (SQLite)**: 変換ジョブおよびログのローカル永続化（`@vscode/sqlite3` を使用）
-- **クロスプラットフォーム対応**: macOS (`arm64` / `.dmg`)・Windows (`x64` / NSIS インストーラ) 向けパッケージングおよび OS 別アイコン対応
+- **`.xlsm` の自動解析と GAS 変換**: ローカルでシート一覧・CustomUI XML・`xl/vbaProject.bin` を抽出し、Gemini の Python コード実行ツール（`code_execution`）経由で構造解析したうえで、GAS / HTML / `appsscript.json` 一式を生成
+- **Google スプレッドシートへの自動アップロード＆デプロイ**: `.xlsm` を Google スプレッドシート形式へ変換アップロードし、コンテナバインドされた Apps Script プロジェクトを作成してコードをプッシュ
+- **バッチ変換＆進捗ログ表示**: ファイル複数選択・フォルダ一括選択に対応（最大 2 並列）。`PENDING` / `ANALYZING` / `CONVERTING` / `DEPLOYING` / `SUCCESS` / `FAILED` のステータス遷移とリアルタイムログを表示
+- **警告（`warnings`）と変換メモ（`notes`）の分離表示**: 対処必須の未対応箇所と、代替実装済みの仕様変更・任意の改善提案を分けて表示し、ワンクリックでプロンプト欄へ追記・即時再変換可能
+- **追加プロンプト再変換＆リビジョン管理**: 追加指示をもとに GAS コードを再生成して既存スクリプトへ上書きデプロイし、リビジョン単位（`Rev.1`, `Rev.2` ...）で履歴とコードを保持
+- **中断ジョブのリカバリ**: 前回のアプリ終了で処理中だったジョブを次回起動時に自動で `FAILED` に更新し、再実行可能
+- **クロスプラットフォーム対応**: macOS（`arm64` / `.dmg`）・Windows（`x64` / NSIS インストーラ）向けパッケージングおよび OS 別アイコン対応
 
 ---
 
@@ -18,14 +20,14 @@ Excel VBA を Google Apps Script (GAS) へ移行するための Electron デス�
 
 | 項目 | 技術 / バージョン |
 | :--- | :--- |
-| デスクトップフレームワーク | Electron (`33.4.11`) |
-| ビルド / パッケージャ | electron-builder (`25.1.8`) |
-| データベース | `@vscode/sqlite3` (`^5.1.7-vscode`) |
-| AI 連携 | `@google/genai` (Gemini API) |
-| Google 連携 | `googleapis`, `google-auth-library` |
+| デスクトップフレームワーク | Electron（`^33.0.0`） |
+| ビルド / パッケージャ | electron-builder（`^25.1.8`） |
+| データベース | `@vscode/sqlite3`（`^5.1.7-vscode`） |
+| Google API 連携 | `googleapis`（`^144.0.0`） |
+| Gemini API 連携 | REST API（OAuth2 Bearer トークン経由、`generativelanguage.googleapis.com`）※ `package.json` には `@google/genai`（`^3.12.0`）も記載 |
 
 > **SQLite パッケージについて**  
-> 従来の `node-sqlite3` はビルド時 ABI 互換性等の理由により非推奨化されたため、本プロジェクトでは後方互換性のある Microsoft 公式フォークの **`@vscode/sqlite3` (`^5.1.7-vscode`)** を使用しています。
+> 従来の `node-sqlite3` はビルド時 ABI 互換性等の理由により非推奨化されたため、本プロジェクトでは後方互換性のある Microsoft 公式フォークの **`@vscode/sqlite3`（`^5.1.7-vscode`）** を使用しています。
 
 ---
 
@@ -34,21 +36,29 @@ Excel VBA を Google Apps Script (GAS) へ移行するための Electron デス�
 ```text
 vba-to-gas-migrator/
 ├── build/
-│   ├── icon.png          # 元アイコン画像 (および macOS 開発時 Dock 用)
-│   ├── icon.icns         # macOS ビルド用アイコン
-│   └── icon.ico          # Windows ビルド用アイコン
+│   ├── icon.png              # 元アイコン画像（および macOS 開発時 Dock 用）
+│   ├── icon.icns             # macOS ビルド用アイコン
+│   └── icon.ico              # Windows ビルド用アイコン
+├── resources/
+│   └── template.db           # 初回起動時にユーザー領域へコピーされる空の SQLite テンプレート
 ├── src/
 │   ├── main/
-│   │   ├── main.js       # Electron メインプロセス・ウィンドウ / IPC 管理
-│   │   ├── db.js         # SQLite 初期化・操作
-│   │   ├── auth.js       # OAuth / 認証処理
-│   │   ├── gemini.js     # Gemini API 連携
-│   │   └── googleApi.js  # Google API 連携
+│   │   ├── main.js           # メインプロセス・ウィンドウ・バッチキュー・IPC 管理
+│   │   ├── db.js             # SQLite 初期化・CRUD（migration.db）
+│   │   ├── auth.js           # Google OAuth2 認証・safeStorage 暗号化保存（secrets.enc）
+│   │   ├── gemini.js         # xlsm 抽出・Gemini API 呼び出し（解析 / GAS 変換）
+│   │   └── googleApi.js      # Google Drive / Apps Script API 連携
 │   ├── preload/
-│   │   └── preload.js    # プリロードスクリプト (contextIsolation 有効)
+│   │   └── preload.js        # プリロードスクリプト（contextIsolation 有効）
 │   └── renderer/
-│       └── index.html    # レンダラー UI
-├── dist/                 # ビルド成果物 (.dmg / .exe) 出力先
+│       ├── index.html        # メイン画面 UI
+│       ├── app.js            # メイン画面ロジック
+│       ├── settings.html     # 設定ダイアログ UI（Google OAuth2 / データ管理）
+│       ├── settings.js       # 設定ダイアログロジック
+│       └── styles.css        # スタイルシート
+├── dist/                     # ビルド成果物（.dmg / .exe）出力先
+├── LICENSE
+├── README.md
 └── package.json
 ```
 
@@ -56,12 +66,19 @@ vba-to-gas-migrator/
 
 ## 事前準備
 
-### 1. API 認証情報の準備
+### 1. Google Cloud / Google アカウント側の準備
 
-アプリの設定画面で使用するため、事前に以下を用意してください。
+本アプリは Gemini API キーではなく、**Google OAuth2（デスクトップアプリ）** のアクセストークンで Gemini API・Google Drive API・Apps Script API を呼び出します。
 
-- **Google Cloud 認証情報**（OAuth クライアント ID / シークレット等、Google API 連携に利用）
-- **Gemini API キー**（変換処理に利用）
+1. Google Cloud プロジェクトで OAuth 2.0 クライアント ID（種類: **デスクトップアプリ**）を作成し、**Client ID** と **Client Secret** を控える
+2. 利用する API を有効化し、必要に応じて以下の OAuth スコープを許可する
+   - `https://www.googleapis.com/auth/cloud-platform`
+   - `https://www.googleapis.com/auth/generative-language.retriever`
+   - `https://www.googleapis.com/auth/generative-language.tuning`
+   - `https://www.googleapis.com/auth/drive.file`
+   - `https://www.googleapis.com/auth/spreadsheets`
+   - `https://www.googleapis.com/auth/script.projects`
+3. 認証に使う Google アカウントで [Google Apps Script API 設定](https://script.google.com/home/usersettings) を開き、**「Google Apps Script API」をオン**にする
 
 ### 2. Windows で開発・ビルドする場合
 
@@ -72,14 +89,15 @@ vba-to-gas-migrator/
    - 個別のコンポーネント:
      - **Spectre 対応ライブラリ**（`x64` の `Spectre` と記載されたモジュールをすべて追加）
      - **Windows 11 SDK** を追加
-2. **Node.js (AMD64 / x64 版)** のインストール
+2. **Node.js（AMD64 / x64 版）** のインストール
    - **20.x 系以上**（ARM 版ではなく AMD64 版を使用。24.x 系でもビルド確認済み）
 3. **Python** のインストール
    - **3.15 系以上**を手動でインストール
+4. **`unzip` コマンド**: `.xlsm` のローカル展開で `unzip` コマンドを呼び出すため、実行環境の `PATH` に `unzip` が通っている必要があります（macOS は標準搭載）
 
 ### 3. macOS で開発・ビルドする場合
 
-- Apple Silicon (`arm64`) 環境
+- Apple Silicon（`arm64`）環境
 - Node.js（20.x / 22.x 系など）
 - 必要に応じて Xcode Command Line Tools（`xcode-select --install`）
 
@@ -112,23 +130,30 @@ npm install
 
 ## アプリの使い方
 
-1. **初期設定**
-   - アプリ起動後、設定画面から Google API の認証情報および Gemini API キー等を入力・保存し、必要に応じて認証を実行します。
-2. **移行ジョブの実行**
-   - 対象の VBA ファイル・コードを指定し、解析・変換・インポート検証・デプロイを実行します。
-   - 処理の進捗や結果はジョブログとしてリアルタイムに確認でき、SQLite に履歴として保存されます。
-3. **履歴・リビジョンの管理**
-   - 過去の実行ログの確認、差分変換、リビジョン単位の管理が行えます。
-   - 前回終了時に処理中だったジョブは、次回起動時に自動で `FAILED` ステータスへ更新されます。
+1. **Google OAuth2 の設定とログイン**
+   - 右上の **「API / OAuth設定」** ボタンをクリックします。
+   - **「Google OAuth2」** タブでデスクトップアプリの **Client ID** と **Client Secret** を入力し、**「設定を保存」** をクリックします（OS のセキュアストレージ `safeStorage` で暗号化保存されます）。
+   - **「Googleでログイン」** をクリックし、ブラウザで認証を完了します（ローカルの一時コールバック `http://127.0.0.1:<port>/oauth2callback` で受け取ります）。
+   - 初回のみ、画面下の **「API設定を開く ↗」** から Google Apps Script API を有効化してください。
+2. **Gemini モデルの選択**
+   - 右上のプルダウンから使用するモデル（`Gemini 4 Neon（標準）` / `Gemini 4 Carbon（最上位）` / `Gemini 4 Helium（高速）` / `Gemini 4 Hydrogen`）を選べます。
+3. **バッチ変換の実行**
+   - **「xlsmファイルを選択」** または **「フォルダから一括選択」** で対象ファイルを選び（一時ファイル `~$...` は自動除外）、**「バッチ変換を開始」** をクリックします。
+   - 最大 2 並列で `1. 解析` → `2. GAS変換` → `3. デプロイ` が順次実行され、左ペインの **「変換履歴」** と右ペインの進捗ログで状況を確認できます。
+4. **結果確認・追加プロンプトによる再変換**
+   - 完了したジョブを選択すると、**「スプレッドシートを開く ↗」** から変換先スプレッドシートを開けます。
+   - **「移行チェック結果・追加プロンプト調整」** では、警告・メモの **「追記」** / **「⚡ 即修正」** / **「⚡ 即適用」** ボタンや、自由入力欄＋ **「追加プロンプトで再変換＆上書き」** で GAS コードを再生成・上書きデプロイできます。
+   - **「生成ファイル」** エリアでリビジョンや各ファイル（`appsscript` / `.gs` / `.html`）の中身をプレビューできます。
+5. **履歴・認証データの管理**
+   - 履歴ごとの削除・再実行、左ペインの **「失敗を削除」** での一括削除が可能です。
+   - 設定ダイアログの **「データ管理」** タブから DB リセット・認証リセットが行えます。
 
-### データベース (SQLite) の保存先に関する注意
+### ローカルデータの保存先
 
-`asar` パッケージ内に同梱された SQLite ファイルは読み書きできないため、ビルド後のアプリでは OS のユーザーデータ領域に DB ファイルを配置して読み書きする構成を推奨しています。
+`asar` パッケージ内は読み書きできないため、アプリは Electron の `app.getPath('userData')` 配下に以下のファイルを保存します。
 
-- **macOS**: `/Users/<ユーザー名>/Library/Application Support/<アプリ名>/<DBファイル名>`
-- **Windows**: `C:\Users\<ユーザー名>\AppData\Roaming\<アプリ名>\<DBファイル名>`
-
-バックアップや初期化を行う際は、アプリ同梱フォルダではなく上記ユーザー領域のファイルを対象にしてください。
+- `migration.db`: 変換ジョブ・バッチ・リビジョン履歴（初回起動時に `resources/template.db` から自動コピー）
+- `secrets.enc`: Google OAuth2 の Client ID / Client Secret / トークン（`safeStorage` 利用可能時は暗号化保存）
 
 ---
 
@@ -155,7 +180,7 @@ npm install
   ```
   `MS Windows icon resource` と表示されれば正常です（`npx png-to-ico ... > build/icon.ico` の直接リダイレクトは初回メッセージ混入でファイルが壊れることがあります）。
 
-### 2. macOS (`arm64` / `.dmg`) のビルド
+### 2. macOS（`arm64` / `.dmg`）のビルド
 
 ```bash
 # 初回・node_modules 入れ直し時（ネイティブモジュールをリビルド）
@@ -167,7 +192,7 @@ npm run dist:mac
 
 成果物は `dist/` 配下に `.dmg` として出力されます。
 
-### 3. Windows (`x64` / NSIS `.exe`) のビルド
+### 3. Windows（`x64` / NSIS `.exe`）のビルド
 
 Windows 実機または VM 上で、**管理者権限でターミナル（コマンドプロンプト / PowerShell）を起動**し、プロジェクトフォルダ内で実行します。
 
@@ -179,7 +204,7 @@ npm run dist:win
 
 成果物は `dist/` 配下に NSIS インストーラ（`.exe`）として出力されます。
 
-> **ビルド高速化設定 (`npmRebuild`)**  
+> **ビルド高速化設定（`npmRebuild`）**  
 > `package.json` の `build.npmRebuild` を `false` に設定しているため、一度その OS 向けに `@vscode/sqlite3` がビルドされれば、2回目以降の `npm run dist:mac` / `npm run dist:win` は数十秒〜1分程度で完了します。`node_modules` を削除した場合や Electron / `@vscode/sqlite3` のバージョンを更新した場合のみ、`-c.npmRebuild=true` を付けて実行してください。
 
 ---
@@ -236,6 +261,10 @@ npm config get https-proxy
 ```
 
 不要なプロキシが残っている場合は `npm config delete proxy` / `npm config delete https-proxy` で解除し、社内プロキシ必須環境では正しい URL を設定してから `npm install` を再実行します。
+
+### `User has not enabled the Apps Script API` エラーが出る
+
+Google アカウント側で Apps Script API が無効になっています。[https://script.google.com/home/usersettings](https://script.google.com/home/usersettings) を開いて「Google Apps Script API」をオンにしてから再実行してください。
 
 ---
 
