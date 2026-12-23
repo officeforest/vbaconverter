@@ -240,5 +240,4 @@ npm config get https-proxy
 ---
 
 ## ライセンス
-
-<ライセンス種別を記載（例: MIT / 社内限定 等）>
+MIT + NO CLAUDE
